@@ -1,0 +1,73 @@
+// Contrato con el servidor. Todo lo "sellado" viaja cifrado; el backend solo guarda blobs.
+import type { Sealed, WrappedKey } from '@/lib/crypto';
+
+export interface User {
+  id: string;
+  email: string;
+}
+
+export interface CoupleRow {
+  id: string;
+  started_on: string; // YYYY-MM-DD
+  invite_pending: boolean; // aún falta que se una la pareja
+  wrapped_key: WrappedKey;
+  key_check: Sealed;
+  meta: Sealed | null;
+}
+
+export interface MemberRow {
+  user_id: string;
+  joined_at: string;
+  profile: Sealed | null;
+}
+
+export interface AnswerRow {
+  user_id: string;
+  day: string;
+  question_id: string;
+  body: Sealed;
+  created_at: string;
+}
+
+export interface Membership {
+  couple: CoupleRow;
+  members: MemberRow[];
+}
+
+export interface CreateCoupleInput {
+  id: string;
+  inviteHash: string;
+  wrapped: WrappedKey;
+  check: Sealed;
+  meta: Sealed;
+  profile: Sealed;
+}
+
+export type Unsubscribe = () => void;
+
+export interface Backend {
+  readonly kind: 'supabase' | 'demo';
+  getUser(): Promise<User | null>;
+  onAuthChange(cb: (u: User | null) => void): Unsubscribe;
+  signUp(email: string, password: string): Promise<{ needsConfirmation: boolean }>;
+  signIn(email: string, password: string): Promise<void>;
+  signOut(): Promise<void>;
+
+  getMembership(): Promise<Membership | null>;
+  createCouple(input: CreateCoupleInput): Promise<void>;
+  joinCouple(coupleId: string, token: string, profile: Sealed): Promise<void>;
+  renewInvite(inviteHash: string): Promise<void>;
+  updateMeta(meta: Sealed): Promise<void>;
+  updateProfile(profile: Sealed): Promise<void>;
+  leaveCouple(): Promise<void>;
+
+  /** Respuestas visibles para mí (las mías + las de mi pareja en días que yo respondí). */
+  listAnswers(): Promise<AnswerRow[]>;
+  partnerAnswered(day: string): Promise<boolean>;
+  bothAnsweredDays(): Promise<string[]>;
+  submitAnswer(coupleId: string, day: string, questionId: string, body: Sealed): Promise<void>;
+
+  /** Avisos en vivo entre los dos (p. ej. "ya respondí"). */
+  subscribe(coupleId: string, onEvent: (event: string, from: string) => void): Unsubscribe;
+  notify(coupleId: string, event: string): Promise<void>;
+}

@@ -1,1 +1,65 @@
-# nosotros
+# Nosotros 💞
+
+**Una pregunta al día para la pareja.** Cada uno responde por su lado y ninguno puede ver la respuesta del otro **hasta que ambos respondieron**. Todo va cifrado de extremo a extremo: ni el servidor puede leer lo que se dicen.
+
+Web instalable (PWA) en español de Chile, con un **modo demo** que se prueba sin crear cuenta (una pareja simulada responde sola).
+
+<p>
+  <img src="docs/capturas/bienvenida.jpg" width="200" alt="Bienvenida">
+  <img src="docs/capturas/pregunta.jpg" width="200" alt="Pregunta del día">
+  <img src="docs/capturas/revelado.jpg" width="200" alt="Respuestas reveladas">
+  <img src="docs/capturas/historial.jpg" width="200" alt="Historial">
+</p>
+
+## Qué hace
+
+- **Pregunta del día**: más de 100 preguntas (para reírse, recuerdos, profundas, futuro, gustos, “¿y si…?”). Las dos personas reciben la misma, en un orden propio de cada pareja y sin repetir hasta agotar el banco.
+- **Revelado simultáneo**: mientras no respondas, no puedes ver la respuesta de tu pareja (lo impone la base de datos, no solo la interfaz). Cuando responde el segundo, la respuesta aparece en vivo.
+- **Racha** de días seguidos respondiendo los dos, **días juntos** e **historial** con buscador.
+- **Vincularse con un enlace**: uno crea el espacio y le manda la invitación al otro por WhatsApp. El enlace sirve una sola vez.
+- **Recuperación**: código de recuperación para un teléfono nuevo, o enlace de “conectar otro dispositivo”.
+
+## Cómo protege la privacidad
+
+| Qué | Cómo |
+| --- | --- |
+| Respuestas, nombres y fecha de aniversario | AES-GCM de 256 bits con una **llave de pareja** generada en el teléfono (WebCrypto). Cada texto cifrado queda amarrado a su pareja, día y autor, así que no se puede mover ni suplantar. |
+| La llave | Nunca va al servidor. Viaja dentro del enlace de invitación, en el fragmento `#…`, que el navegador no envía. |
+| Recuperación | El servidor guarda la llave cifrada con una clave derivada del código de recuperación (PBKDF2-SHA256, 310 000 iteraciones). Sin el código es ilegible. |
+| Invitación | El servidor guarda solo el hash SHA-256 del token y lo anula al usarse. Máximo dos personas por pareja. |
+| Revelado | Políticas RLS de Postgres: la respuesta de tu pareja solo se entrega si ya existe la tuya ese mismo día. Las respuestas no se editan ni se borran desde el cliente. |
+
+## Stack
+
+React 19 · TypeScript · Vite · Tailwind CSS 4 · Supabase (Auth, Postgres con RLS, Realtime) · WebCrypto · PWA (Workbox) · Vitest + PGlite.
+
+Las políticas de seguridad se prueban contra **Postgres real en WASM** ([PGlite](https://pglite.dev)), simulando usuarios de Supabase: `supabase/rls.test.ts`.
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev      # http://localhost:5190
+npm test         # cifrado, preguntas, vinculación y reglas de la base de datos
+npm run build
+```
+
+Sin variables de entorno solo funciona la demo.
+
+## Conectar Supabase
+
+1. Crea un proyecto en [supabase.com](https://supabase.com).
+2. En **SQL Editor**, pega y ejecuta `supabase/migrations/001_nosotros.sql`.
+3. En **Authentication → URL Configuration**, pon la URL de la web como *Site URL*.
+4. Copia `.env.example` a `.env.local` (o `.env.production`) con la **Project URL** y la clave **publishable** (nunca la `secret`/`service_role`).
+
+## Hoja de ruta
+
+- [x] **Etapa 1**: vincularse, pregunta del día cifrada con revelado en vivo, racha, historial, demo.
+- [ ] **Etapa 2**: “¿Cuánto me conoces?” y match de películas y comidas.
+- [ ] **Etapa 3**: recuerdos (línea de tiempo, cuenta regresiva, mapa) y notificaciones push.
+- [ ] **Etapa 4**: ruleta de citas con IA, “Wrapped” de la pareja y APK Android.
+
+---
+
+Hecho por [Carlos Calderón](https://defcarlosasnp.github.io/portafolio/) en Chile 🇨🇱

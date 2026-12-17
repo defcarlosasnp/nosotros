@@ -1,0 +1,31 @@
+import { NavLink, Outlet } from 'react-router';
+import { History, MessageCircleHeart, Settings } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const NAV = [
+  { to: '/', label: 'Hoy', icon: MessageCircleHeart },
+  { to: '/historial', label: 'Historial', icon: History },
+  { to: '/ajustes', label: 'Ajustes', icon: Settings },
+];
+
+export default function Shell() {
+  return (
+    <div className="mx-auto min-h-dvh max-w-md">
+      <main className="px-5 pt-safe pb-28">
+        <div className="pt-6">
+          <Outlet />
+        </div>
+      </main>
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-10 border-t border-border/60 bg-bg/85 backdrop-blur-lg">
+        <div className="mx-auto grid max-w-md grid-cols-3">
+          {NAV.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end className={({ isActive }) => cn('flex flex-col items-center gap-1 py-3 text-[11px] transition', isActive ? 'text-primary' : 'text-muted hover:text-text')}>
+              <Icon className="size-5" />
+              {label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
