@@ -6,7 +6,9 @@ import { roundQuestions, type QuizPlay } from '@/lib/quiz';
 import { ctx } from '@/lib/contexts';
 import { addDaysLocal, localDay } from '@/lib/dates';
 import { dailyQuestion, type Category } from '@/lib/questions';
-import type { AnswerRow, Backend, CoupleRow, DeckKind, GameKind, MemberRow, PlayRow, User } from './types';
+import type { AnswerRow, Backend, CoupleRow, DeckKind, GameKind, MemberRow, MemoryRow, PlayRow, User } from './types';
+import type { MemoryBody } from '@/lib/memories';
+import { del as idbDel, get as idbGet, set as idbSet } from 'idb-keyval';
 
 const KEY = 'nosotros-demo';
 export const DEMO_USER: User = { id: 'demo-tu', email: 'demo@nosotros.app' };
@@ -17,6 +19,7 @@ interface DemoState {
   members: MemberRow[];
   answers: AnswerRow[];
   plays?: (PlayRow & { kind: GameKind })[];
+  memories?: MemoryRow[];
   swipes?: { user_id: string; deck: DeckKind; tag: string; liked: boolean; created_at: string }[];
   rawKey: string;
   code: string;
@@ -106,6 +109,28 @@ async function ensurePartnerSwipes(s: DemoState) {
   }
 }
 
+/** Recuerdos de ejemplo (sin fotos: las que suba la persona quedan en este navegador). */
+async function ensureMemories(s: DemoState) {
+  if (s.memories) return;
+  const key = await importKey(s.rawKey);
+  const today = localDay();
+  const y = Number(today.slice(0, 4));
+  const ejemplos: MemoryBody[] = [
+    { kind: 'recuerdo', title: 'Primera cita', date: addDaysLocal(today, -731), emoji: '☕', note: 'Café que se transformó en cinco horas de conversación.', place: { name: 'Barrio Lastarria, Santiago', lat: -33.4378, lng: -70.6405 } },
+    { kind: 'recuerdo', title: 'Escapada a Valparaíso', date: addDaysLocal(today, -540), emoji: '🎨', note: 'Nos perdimos buscando el ascensor y terminamos comiendo chorrillana.', place: { name: 'Cerro Alegre, Valparaíso', lat: -33.0425, lng: -71.6271 } },
+    { kind: 'recuerdo', title: 'Primer viaje al sur', date: addDaysLocal(today, -300), emoji: '🌋', note: 'El volcán Osorno despejado justo el último día.', place: { name: 'Puerto Varas', lat: -41.3195, lng: -72.9854 } },
+    { kind: 'recuerdo', title: 'Asado con los amigos', date: addDaysLocal(today, -365), emoji: '🔥', note: 'Un año exacto. Se quemó el pan, como siempre.', place: { name: 'Cajón del Maipo', lat: -33.6400, lng: -70.3500 } },
+    { kind: 'recuerdo', title: 'Concierto bajo la lluvia', date: addDaysLocal(today, -60), emoji: '🎸', place: { name: 'Parque O\'Higgins, Santiago', lat: -33.4640, lng: -70.6610 } },
+    { kind: 'fecha', title: 'Viaje a San Pedro de Atacama', date: addDaysLocal(today, 24), emoji: '🏜️', note: 'Ver las estrellas en el desierto.', place: { name: 'San Pedro de Atacama', lat: -22.9087, lng: -68.1997 } },
+    { kind: 'fecha', title: 'Cumpleaños de Alex', date: `${y - 29}-${addDaysLocal(today, 9).slice(5)}`, emoji: '🎂', yearly: true },
+  ];
+  s.memories = [];
+  for (const body of ejemplos) {
+    const id = crypto.randomUUID();
+    s.memories.push({ id, author: body.title.includes('Alex') ? DEMO_USER.id : PARTNER, body: await seal(key, body, ctx.memory(s.couple.id, id)), photo: null, created_at: body.date, updated_at: body.date });
+  }
+}
+
 /** Crea la pareja de demostración con dos semanas de historia. Devuelve la llave y el código. */
 export async function seedDemo(): Promise<{ rawKey: string; code: string; coupleId: string }> {
   const key = await generateCoupleKey();
@@ -143,6 +168,7 @@ export async function seedDemo(): Promise<{ rawKey: string; code: string; couple
     await partnerPlay(s, 1, mine1),
   ];
   await ensurePartnerSwipes(s);
+  await ensureMemories(s);
   save(s);
   return { rawKey, code, coupleId: id };
 }
@@ -280,6 +306,48 @@ export function demoBackend(): Backend {
       s.swipes = (s.swipes ?? []).filter((x) => !(x.user_id === DEMO_USER.id && x.deck === deck));
       save(s);
     },
+
+    async listMemories() {
+      const s = state();
+      if (!s.memories) {
+        await ensureMemories(s);
+        save(s);
+      }
+      return s.memories ?? [];
+    },
+    async saveMemory(_c, id, body, photo, isNew) {
+      const s = state();
+      s.memories ??= [];
+      const now = new Date().toISOString();
+      if (isNew) s.memories.push({ id, author: DEMO_USER.id, body, photo, created_at: now, updated_at: now });
+      else s.memories = s.memories.map((m) => (m.id === id ? { ...m, body, photo, updated_at: now } : m));
+      save(s);
+    },
+    async deleteMemory(id) {
+      const s = state();
+      s.memories = (s.memories ?? []).filter((m) => m.id !== id);
+      save(s);
+    },
+    async uploadPhoto(coupleId, photoId, bytes) {
+      const path = `${coupleId}/${photoId}`;
+      await idbSet(`demo-foto:${path}`, bytes);
+      return path;
+    },
+    async downloadPhoto(path) {
+      const b = await idbGet<Uint8Array<ArrayBuffer>>(`demo-foto:${path}`);
+      if (!b) throw new Error('Foto no encontrada');
+      return b;
+    },
+    async deletePhotos(paths) {
+      for (const p of paths) await idbDel(`demo-foto:${p}`);
+    },
+
+    pushAvailable: false,
+    pushPublicKey: off,
+    savePushSubscription: off,
+    getPushSubscription: async () => null,
+    deletePushSubscription: async () => {},
+    pushTest: off,
 
     subscribe(_id, onEvent) {
       listeners.add(onEvent);

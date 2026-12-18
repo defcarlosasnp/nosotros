@@ -14,6 +14,9 @@ App para parejas (pregunta del día con revelado simultáneo y cifrado de extrem
 - `src/lib/couple.ts`: crear, unirse, renovar invitación y enlace de dispositivo.
 - `supabase/migrations/001_nosotros.sql`: esquema + RLS + RPC. Se prueba con PGlite en `supabase/rls.test.ts`. Cambios al esquema → migración nueva `002_…` y prueba.
 - Juegos: `src/lib/quiz.ts` (banco con ids fijos, rondas deterministas, puntaje), `src/lib/decks.ts` (mazos con ids fijos), páginas `Games`, `Quiz`, `Match`. Tablas `game_plays` y `swipes` (migración `002_juegos.sql`, pruebas en `supabase/juegos.test.ts`). El match usa `blindTag()` (HMAC/HKDF) de `crypto.ts`.
+- Recuerdos: `src/lib/memories.ts` (fechas anuales, línea de tiempo; funciones puras con pruebas), `src/state/memories.ts` (descifrado y fotos), páginas `Memories` y `MemoryEdit`, mapa `src/components/MemoryMap.tsx` (Leaflet, carga diferida). Fotos: `compressImage` → `sealBytes` → Storage `fotos/<pareja>/<id>`.
+- Push: `src/sw.ts` (service worker propio, `strategies: 'injectManifest'`), textos en `src/lib/pushText.ts`, suscripción en `src/lib/push.ts`, UI en `src/components/Notifications.tsx`. Servidor: `supabase/functions/push/index.ts` (Deno; lógica probada en Node con dependencias falsas). El servidor nunca recibe textos ni nombres.
+- Eventos en vivo: una sola suscripción en `AppProvider`; las páginas usan `listen()`.
 - La llave de la pareja vive solo en IndexedDB (`src/lib/keystore.ts`). Nunca enviarla al servidor ni a logs.
 
 ## Reglas
@@ -26,4 +29,5 @@ App para parejas (pregunta del día con revelado simultáneo y cifrado de extrem
 ## Estado
 - Etapa 1 lista: auth correo+clave, vincular por enlace, código de recuperación, pregunta del día con revelado en vivo (broadcast de Realtime + respaldo cada 20 s), racha, días juntos, historial, ajustes, demo.
 - Etapa 2 lista: ¿Cuánto me conoces? y match de películas/comida (demo incluida: Alex juega y desliza solo).
-- Pendiente: Etapa 3 (recuerdos, push), 4 (ruleta de citas IA, Wrapped, APK).
+- Etapa 3 lista: recuerdos con fotos cifradas, fechas, mapa, un día como hoy, notificaciones push y recordatorio diario (pg_cron).
+- Pendiente: Etapa 4 (ruleta de citas IA, Wrapped, APK).

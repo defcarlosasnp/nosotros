@@ -160,3 +160,22 @@ export async function blindTag(key: CryptoKey, text: string): Promise<string> {
   const sig = new Uint8Array(await subtle().sign('HMAC', key, te.encode(text)));
   return b64uEncode(sig.slice(0, 24)); // 192 bits, 32 caracteres
 }
+
+// ── Archivos (fotos) ──
+/** Cifra bytes: resultado = IV (12 bytes) + texto cifrado. */
+export async function sealBytes(key: CryptoKey, data: Uint8Array<ArrayBuffer>, context: string): Promise<Uint8Array<ArrayBuffer>> {
+  const iv = randomBytes(12);
+  const ct = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv, additionalData: te.encode(context) }, key, data));
+  const out = new Uint8Array(12 + ct.length);
+  out.set(iv);
+  out.set(ct, 12);
+  return out;
+}
+
+export async function openBytes(key: CryptoKey, data: Uint8Array<ArrayBuffer>, context: string): Promise<Uint8Array<ArrayBuffer>> {
+  try {
+    return new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: data.slice(0, 12), additionalData: te.encode(context) }, key, data.slice(12)));
+  } catch {
+    throw new Error('No se pudo descifrar el archivo');
+  }
+}

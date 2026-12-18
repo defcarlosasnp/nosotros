@@ -16,7 +16,7 @@ interface RoundData {
 }
 
 export default function Quiz() {
-  const { backend, membership, key, user, partnerId, name } = useApp();
+  const { backend, membership, key, user, partnerId, name, listen } = useApp();
   const couple = membership!.couple;
   const partner = partnerId ? name(partnerId) : 'tu pareja';
   const [rounds, setRounds] = useState<RoundData[]>([]);
@@ -48,9 +48,8 @@ export default function Quiz() {
 
   useEffect(() => {
     void load();
-    const unsub = backend.subscribe(couple.id, (e) => e === 'jugo' && void load());
-    return unsub;
-  }, [backend, couple.id, load]);
+    return listen((e) => e === 'jugo' && void load());
+  }, [listen, load]);
 
   const questions = useMemo(() => (cur ? roundQuestions(couple.id, cur.round) : []), [couple.id, cur]);
   const done = rounds.filter((r) => r.mine && r.partner);

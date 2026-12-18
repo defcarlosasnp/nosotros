@@ -134,6 +134,55 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
       fail((await sb.from('swipes').delete().eq('deck', deck).eq('user_id', uid ?? '')).error);
     },
 
+    async listMemories() {
+      const { data, error } = await sb.from('memories').select('id, author, body, photo, created_at, updated_at');
+      fail(error);
+      return data ?? [];
+    },
+    async saveMemory(coupleId, id, body, photo, isNew) {
+      if (isNew) fail((await sb.from('memories').insert({ id, couple_id: coupleId, author: uid, body, photo })).error);
+      else fail((await sb.from('memories').update({ body, photo, updated_at: new Date().toISOString() }).eq('id', id)).error);
+    },
+    async deleteMemory(id) {
+      fail((await sb.from('memories').delete().eq('id', id)).error);
+    },
+    async uploadPhoto(coupleId, photoId, bytes) {
+      const path = `${coupleId}/${photoId}`;
+      const { error } = await sb.storage.from('fotos').upload(path, new Blob([bytes], { type: 'application/octet-stream' }), { contentType: 'application/octet-stream', upsert: false });
+      fail(error);
+      return path;
+    },
+    async downloadPhoto(path) {
+      const { data, error } = await sb.storage.from('fotos').download(path);
+      fail(error);
+      return new Uint8Array(await data!.arrayBuffer());
+    },
+    async deletePhotos(paths) {
+      if (paths.length) await sb.storage.from('fotos').remove(paths);
+    },
+
+    pushAvailable: true,
+    async pushPublicKey() {
+      const { data, error } = await sb.functions.invoke('push', { body: { tipo: 'llave' } });
+      if (error || !data?.llave) throw new Error('El servidor de notificaciones no está instalado todavía');
+      return data.llave as string;
+    },
+    async savePushSubscription(s, daily) {
+      fail((await sb.rpc('save_push_subscription', { p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth, p_daily: daily })).error);
+    },
+    async getPushSubscription(endpoint) {
+      const { data } = await sb.from('push_subscriptions').select('daily').eq('endpoint', endpoint).maybeSingle();
+      return data ?? null;
+    },
+    async deletePushSubscription(endpoint) {
+      await sb.from('push_subscriptions').delete().eq('endpoint', endpoint);
+    },
+    async pushTest() {
+      const { data, error } = await sb.functions.invoke('push', { body: { tipo: 'prueba' } });
+      if (error) throw new Error('No se pudo enviar la prueba');
+      return (data?.enviadas as number) ?? 0;
+    },
+
     subscribe(coupleId, onEvent) {
       const ch = sb.channel(`nosotros:${coupleId}`, { config: { broadcast: { self: false } } });
       ch.on('broadcast', { event: '*' }, (msg) => onEvent(msg.event, (msg.payload as { from?: string })?.from ?? '')).subscribe();
@@ -146,6 +195,11 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
     async notify(coupleId, event) {
       const ch = channels.get(coupleId);
       if (ch) await ch.send({ type: 'broadcast', event, payload: { from: uid } });
+      // además, notificación push al teléfono de la pareja (si la tiene activada)
+      const push = event.startsWith('match') ? 'match' : event;
+      if (['respondio', 'jugo', 'match', 'recuerdo', 'recordatorio'].includes(push)) {
+        void sb.functions.invoke('push', { body: { tipo: 'evento', evento: push } }).catch(() => {});
+      }
     },
   };
 }

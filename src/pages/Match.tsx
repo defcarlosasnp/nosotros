@@ -26,7 +26,7 @@ export default function Match() {
 }
 
 function MatchDeck({ deckId }: { deckId: DeckId }) {
-  const { backend, membership, key, user, partnerId, name } = useApp();
+  const { backend, membership, key, user, partnerId, name, listen } = useApp();
   const couple = membership!.couple;
   const deck = DECKS[deckId];
   const partner = partnerId ? name(partnerId) : 'tu pareja';
@@ -62,10 +62,10 @@ function MatchDeck({ deckId }: { deckId: DeckId }) {
 
   useEffect(() => {
     void load();
-    return backend.subscribe(couple.id, (e) => {
+    return listen((e) => {
       if (e === `match:${deckId}`) void load().then(() => toast(`¡Nuevo match en ${deck.title.toLowerCase()}! 💞`));
     });
-  }, [backend, couple.id, deckId, deck.title, load]);
+  }, [listen, deckId, deck.title, load]);
 
   const order = useMemo(() => shuffle(deck.items, `${user?.id}:${deckId}`), [deck.items, user?.id, deckId]);
   const pending = tags ? order.filter((it) => !swiped.has(tags.get(it.id)!)) : [];

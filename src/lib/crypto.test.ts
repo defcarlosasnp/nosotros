@@ -77,3 +77,15 @@ describe('etiquetas ciegas', () => {
     expect(await blindTag(await tagKey(await generateCoupleKey()), 'peliculas:matrix')).not.toBe(t1);
   });
 });
+
+describe('archivos cifrados', () => {
+  it('sella y abre bytes con su contexto', async () => {
+    const { sealBytes, openBytes } = await import('./crypto');
+    const k = await generateCoupleKey();
+    const data = new Uint8Array([1, 2, 3, 250, 0, 9]);
+    const s = await sealBytes(k, data, 'foto:1');
+    expect(s.length).toBe(12 + data.length + 16);
+    expect(Array.from(await openBytes(k, s, 'foto:1'))).toEqual(Array.from(data));
+    await expect(openBytes(k, s, 'foto:2')).rejects.toThrow(/descifrar/);
+  });
+});

@@ -64,3 +64,16 @@ body {
 .dots span:nth-child(2) { animation-delay: .2s; }
 .dots span:nth-child(3) { animation-delay: .4s; }
 @media (prefers-reduced-motion: reduce) { .reveal, .beat, .dots span { animation: none; } }
+
+/* Mapa */
+.leaflet-container { background: #1d1420; font-family: var(--font-sans); }
+.nos-pin { display: grid; place-items: center; }
+.nos-pin span { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg);
+  background: linear-gradient(135deg, var(--primary), var(--primary-2)); box-shadow: 0 6px 16px #0008; font-size: 20px; }
+.nos-pin i { transform: rotate(45deg); font-style: normal; line-height: 1; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+.leaflet-popup-content { margin: 10px 14px; font-size: 13px; cursor: pointer; }
+.leaflet-popup-content span { color: var(--muted); }
+.leaflet-control-attribution { background: #0008 !important; color: #aaa !important; font-size: 10px; }
+.leaflet-control-attribution a { color: #ccc !important; }
+.leaflet-bar a { background: var(--surface-2) !important; color: var(--text) !important; border-color: var(--border) !important; }

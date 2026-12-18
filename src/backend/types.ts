@@ -50,6 +50,21 @@ export interface SwipeRow {
   created_at: string;
 }
 
+export interface MemoryRow {
+  id: string;
+  author: string | null;
+  body: Sealed;
+  photo: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PushSub {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
 export interface Membership {
   couple: CoupleRow;
   members: MemberRow[];
@@ -97,6 +112,22 @@ export interface Backend {
   listSwipes(deck: DeckKind): Promise<SwipeRow[]>;
   swipe(coupleId: string, deck: DeckKind, tag: string, liked: boolean): Promise<void>;
   resetSwipes(deck: DeckKind): Promise<void>;
+
+  /** Recuerdos y fechas (cifrados) y sus fotos (bytes ya cifrados). */
+  listMemories(): Promise<MemoryRow[]>;
+  saveMemory(coupleId: string, id: string, body: Sealed, photo: string | null, isNew: boolean): Promise<void>;
+  deleteMemory(id: string): Promise<void>;
+  uploadPhoto(coupleId: string, photoId: string, bytes: Uint8Array<ArrayBuffer>): Promise<string>;
+  downloadPhoto(path: string): Promise<Uint8Array<ArrayBuffer>>;
+  deletePhotos(paths: string[]): Promise<void>;
+
+  /** Notificaciones push (solo con servidor). */
+  readonly pushAvailable: boolean;
+  pushPublicKey(): Promise<string>;
+  savePushSubscription(sub: PushSub, daily: boolean): Promise<void>;
+  getPushSubscription(endpoint: string): Promise<{ daily: boolean } | null>;
+  deletePushSubscription(endpoint: string): Promise<void>;
+  pushTest(): Promise<number>;
 
   /** Avisos en vivo entre los dos (p. ej. "ya respondí"). */
   subscribe(coupleId: string, onEvent: (event: string, from: string) => void): Unsubscribe;

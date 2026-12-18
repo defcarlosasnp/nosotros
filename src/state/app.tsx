@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getBackend, getMode, type Mode } from '@/backend';
 import { demoSecrets } from '@/backend/demo';
 import type { Backend, Membership, User } from '@/backend/types';
 import { importKey, open, verifyKey } from '@/lib/crypto';
 import { ctx, type CoupleMeta, type Profile } from '@/lib/contexts';
 import { keystore } from '@/lib/keystore';
+import { rememberPartnerName } from '@/lib/push';
 
 export type Phase = 'loading' | 'welcome' | 'link' | 'locked' | 'home';
 
@@ -22,6 +23,8 @@ interface AppState {
   refresh: () => Promise<void>;
   unlock: (raw: string) => Promise<boolean>;
   name: (userId: string | null | undefined) => string;
+  /** Escucha avisos en vivo de la pareja (una sola suscripción compartida por toda la app). */
+  listen: (cb: (event: string) => void) => () => void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -109,6 +112,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const partnerId = membership?.members.find((m) => m.user_id !== user?.id)?.user_id ?? null;
 
+  // avisos en vivo: un canal por pareja, repartido a quien esté escuchando
+  const listeners = useRef(new Set<(e: string) => void>());
+  const coupleId = key ? membership?.couple.id : undefined;
+  useEffect(() => {
+    if (!coupleId) return;
+    return backend.subscribe(coupleId, (e) => listeners.current.forEach((cb) => cb(e)));
+  }, [backend, coupleId]);
+  const listen = useCallback((cb: (e: string) => void) => {
+    listeners.current.add(cb);
+    return () => void listeners.current.delete(cb);
+  }, []);
+
+  // nombre de la pareja para el texto de las notificaciones (queda solo en este dispositivo)
+  const partnerName = partnerId ? profiles[partnerId]?.name : undefined;
+  useEffect(() => {
+    if (partnerName) void rememberPartnerName(partnerName);
+  }, [partnerName]);
+
   const value = useMemo<AppState>(() => {
     const phase: Phase = loading ? 'loading' : !user ? 'welcome' : !membership ? 'link' : !key ? 'locked' : 'home';
     return {
@@ -124,9 +145,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       error,
       refresh,
       unlock,
+      listen,
       name: (id) => (id && profiles[id]?.name) || (id === user?.id ? 'Tú' : 'Tu pareja'),
     };
-  }, [loading, user, membership, key, backend, profiles, meta, partnerId, error, refresh, unlock]);
+  }, [loading, user, membership, key, backend, profiles, meta, partnerId, error, refresh, unlock, listen]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

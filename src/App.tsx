@@ -15,6 +15,8 @@ import Settings from '@/pages/Settings';
 import Games from '@/pages/Games';
 import Quiz from '@/pages/Quiz';
 import Match from '@/pages/Match';
+import Memories from '@/pages/Memories';
+import MemoryEdit from '@/pages/MemoryEdit';
 
 /** Captura enlaces de invitación (#/unirse/…) y de dispositivo (#/llave/…). */
 function Incoming() {
@@ -58,6 +60,8 @@ function Router() {
         <Route path="juegos" element={<Games />} />
         <Route path="juegos/conoces" element={<Quiz />} />
         <Route path="juegos/match/:deck" element={<Match />} />
+        <Route path="recuerdos" element={<Memories />} />
+        <Route path="recuerdos/:id" element={<MemoryEdit />} />
         <Route path="historial" element={<History />} />
         <Route path="ajustes" element={<Settings />} />
       </Route>

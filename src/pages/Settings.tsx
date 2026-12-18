@@ -8,10 +8,12 @@ import { ctx } from '@/lib/contexts';
 import { deviceLink } from '@/lib/couple';
 import { localDay, shortDay } from '@/lib/dates';
 import { keystore } from '@/lib/keystore';
+import { currentSubscription } from '@/lib/push';
 import { copy, share } from '@/lib/share';
 import { errMsg } from '@/lib/utils';
 import { useApp } from '@/state/app';
 import { Button, Card, Field, Input } from '@/components/ui';
+import Notifications from '@/components/Notifications';
 
 export default function Settings() {
   const { backend, membership, key, user, profiles, meta, refresh, mode, partnerId, name } = useApp();
@@ -56,6 +58,12 @@ export default function Settings() {
       clearDemo();
       setMode('real');
     } else {
+      // este dispositivo deja de recibir avisos de esta cuenta
+      const sub = await currentSubscription().catch(() => null);
+      if (sub) {
+        await backend.deletePushSubscription(sub.endpoint).catch(() => {});
+        await sub.unsubscribe().catch(() => {});
+      }
       await backend.signOut();
     }
     await refresh();
@@ -64,6 +72,13 @@ export default function Settings() {
   async function leave() {
     setBusy(true);
     try {
+      // si eres el último, borra también las fotos (Supabase no deja borrarlas desde SQL)
+      if (membership!.members.length <= 1) {
+        const rows = await backend.listMemories().catch(() => []);
+        await backend.deletePhotos(rows.map((r) => r.photo).filter((p): p is string => Boolean(p))).catch(() => {});
+      }
+      const sub = await currentSubscription().catch(() => null);
+      await sub?.unsubscribe().catch(() => {});
       await backend.leaveCouple();
       await keystore.forget(couple.id);
       if (mode === 'demo') setMode('real');
@@ -94,6 +109,8 @@ export default function Settings() {
         </Field>
         <Button variant="soft" className="w-full" loading={busy} onClick={save}>Guardar</Button>
       </Card>
+
+      <Notifications />
 
       <Card className="space-y-3">
         <p className="flex items-center gap-2 font-medium"><ShieldCheck className="size-5 text-primary" /> Privacidad</p>

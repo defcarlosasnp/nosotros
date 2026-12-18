@@ -13,6 +13,11 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // service worker propio (src/sw.ts) para recibir notificaciones push
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'Nosotros',
@@ -30,8 +35,12 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
     }),
   ],
-  test: { environment: 'node', include: ['src/**/*.test.ts', 'supabase/**/*.test.ts'], testTimeout: 30000 },
+  test: {
+    alias: {
+      'jsr:@supabase/supabase-js@2': path.resolve(import.meta.dirname, 'supabase/functions/push/stubs.ts'),
+      'npm:web-push@3.6.7': path.resolve(import.meta.dirname, 'supabase/functions/push/stubs.ts'),
+    },
+    environment: 'node', include: ['src/**/*.test.ts', 'supabase/**/*.test.ts'], testTimeout: 30000 },
 });

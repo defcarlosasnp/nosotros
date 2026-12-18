@@ -4,6 +4,8 @@ export const ctx = {
   answer: (coupleId: string, day: string, userId: string) => `pareja:${coupleId}:respuesta:${day}:${userId}`,
   profile: (coupleId: string, userId: string) => `pareja:${coupleId}:perfil:${userId}`,
   meta: (coupleId: string) => `pareja:${coupleId}:meta`,
+  memory: (coupleId: string, id: string) => `pareja:${coupleId}:recuerdo:${id}`,
+  photo: (coupleId: string, id: string) => `pareja:${coupleId}:foto:${id}`,
   play: (coupleId: string, kind: string, round: number, userId: string) => `pareja:${coupleId}:juego:${kind}:${round}:${userId}`,
 };
 

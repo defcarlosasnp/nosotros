@@ -10,13 +10,17 @@ import { share } from '@/lib/share';
 import { errMsg } from '@/lib/utils';
 import { useApp } from '@/state/app';
 import { useAnswers } from '@/state/answers';
+import { useMemories } from '@/state/memories';
+import { countdownLabel, onThisDay, upcoming, yearsAt } from '@/lib/memories';
+import { Link } from 'react-router';
 import { Button, Card, Spinner, Textarea } from '@/components/ui';
 
 const MAX = 500;
 
 export default function Today() {
-  const { backend, membership, key, user, partnerId, meta, name } = useApp();
+  const { backend, membership, key, user, partnerId, meta, name, listen } = useApp();
   const { days, bothDays, loading, reload } = useAnswers();
+  const memories = useMemories();
   const [today, setToday] = useState(localDay());
   const [partnerDone, setPartnerDone] = useState(false);
   const [text, setText] = useState('');
@@ -41,7 +45,7 @@ export default function Today() {
   // Avisos en vivo + revisión al volver a la app + respaldo cada 20 s mientras se espera
   useEffect(() => {
     void check();
-    const unsub = backend.subscribe(couple.id, (event) => {
+    const unsub = listen((event) => {
       if (event === 'respondio') {
         void check();
       } else if (event === 'recordatorio') {
@@ -54,7 +58,7 @@ export default function Today() {
       unsub();
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [backend, couple.id, check, partnerName]);
+  }, [listen, check, partnerName]);
 
   const waiting = Boolean(entry?.mine) && !entry?.partner;
   useEffect(() => {
@@ -117,6 +121,8 @@ export default function Today() {
         </div>
       </header>
 
+      <MemoryStrip items={memories.items} today={today} />
+
       {couple.invite_pending && (
         <Card className="flex items-center gap-4 border-primary/40">
           <UserPlus className="size-8 shrink-0 text-primary" />
@@ -178,6 +184,31 @@ function AnswerCard({ who, text, mine, delay }: { who: string; text: string; min
     <div className={`reveal rounded-3xl border p-5 ${mine ? 'border-border bg-surface/80' : 'border-primary/40 bg-soft/70'}`} style={{ animationDelay: `${delay}ms` }}>
       <p className={`text-xs font-semibold tracking-wide uppercase ${mine ? 'text-muted' : 'text-primary'}`}>{who}</p>
       <p className="mt-2 whitespace-pre-wrap text-[16px] leading-relaxed">{text}</p>
+    </div>
+  );
+}
+
+function MemoryStrip({ items, today }: { items: ReturnType<typeof useMemories>['items']; today: string }) {
+  const next = upcoming(items, today)[0];
+  const past = onThisDay(items, today);
+  if (!next && !past.length) return null;
+  return (
+    <div className="space-y-2">
+      {past.map((m) => (
+        <Link key={m.id} to={`/recuerdos/${m.id}`} className="flex items-center gap-3 rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm" data-testid="on-this-day">
+          <span className="text-2xl">{m.emoji || '📸'}</span>
+          <span className="flex-1">
+            <b className="text-gold">Un día como hoy</b>, hace {yearsAt(m.date, today)} año{yearsAt(m.date, today) === 1 ? '' : 's'}: {m.title}
+          </span>
+        </Link>
+      ))}
+      {next && (
+        <Link to="/recuerdos" className="flex items-center gap-3 rounded-2xl border border-border bg-surface/70 px-4 py-3 text-sm" data-testid="next-date">
+          <span className="text-2xl">{next.m.emoji || '📅'}</span>
+          <span className="flex-1 truncate">{next.m.title}</span>
+          <span className={next.days <= 7 ? 'font-medium text-primary' : 'text-muted'}>{countdownLabel(next.days)}</span>
+        </Link>
+      )}
     </div>
   );
 }
