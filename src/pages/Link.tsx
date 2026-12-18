@@ -103,8 +103,8 @@ export default function Link() {
         <p className="mt-2 text-muted">Te invitaron a compartir una pregunta al día. Solo falta tu nombre.</p>
         <Card className="mt-6">
           <form onSubmit={doJoin} className="space-y-4">
-            <Field label="¿Cómo te llamas (o cómo te dice)?">
-              <Input required maxLength={30} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej: Cata" autoFocus />
+            <Field label="Tu nombre o apodo">
+              <Input required maxLength={30} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre o apodo" autoFocus />
             </Field>
             <Button type="submit" className="w-full" loading={busy}>Unirme</Button>
           </form>
@@ -140,7 +140,7 @@ export default function Link() {
           <Card className="mt-6">
             <form onSubmit={doCreate} className="space-y-4">
               <Field label="Tu nombre o apodo">
-                <Input required maxLength={30} value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej: Carlos" autoFocus />
+                <Input required maxLength={30} value={name} onChange={(e) => setName(e.target.value)} placeholder="Tu nombre o apodo" autoFocus />
               </Field>
               <Field label="¿Desde cuándo están juntos? (opcional)" hint="Para contar los días juntos. Se guarda cifrado.">
                 <Input type="date" value={since} max={localDay()} onChange={(e) => setSince(e.target.value)} />
