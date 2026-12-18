@@ -13,6 +13,7 @@ App para parejas (pregunta del día con revelado simultáneo y cifrado de extrem
 - `src/state/app.tsx`: sesión, pareja, llave y fases (`welcome` → `link` → `locked` → `home`). `src/state/answers.ts`: respuestas descifradas.
 - `src/lib/couple.ts`: crear, unirse, renovar invitación y enlace de dispositivo.
 - `supabase/migrations/001_nosotros.sql`: esquema + RLS + RPC. Se prueba con PGlite en `supabase/rls.test.ts`. Cambios al esquema → migración nueva `002_…` y prueba.
+- Juegos: `src/lib/quiz.ts` (banco con ids fijos, rondas deterministas, puntaje), `src/lib/decks.ts` (mazos con ids fijos), páginas `Games`, `Quiz`, `Match`. Tablas `game_plays` y `swipes` (migración `002_juegos.sql`, pruebas en `supabase/juegos.test.ts`). El match usa `blindTag()` (HMAC/HKDF) de `crypto.ts`.
 - La llave de la pareja vive solo en IndexedDB (`src/lib/keystore.ts`). Nunca enviarla al servidor ni a logs.
 
 ## Reglas
@@ -24,4 +25,5 @@ App para parejas (pregunta del día con revelado simultáneo y cifrado de extrem
 
 ## Estado
 - Etapa 1 lista: auth correo+clave, vincular por enlace, código de recuperación, pregunta del día con revelado en vivo (broadcast de Realtime + respaldo cada 20 s), racha, días juntos, historial, ajustes, demo.
-- Pendiente: Etapa 2 (¿cuánto me conoces?, match películas/comida), 3 (recuerdos, push), 4 (ruleta de citas IA, Wrapped, APK).
+- Etapa 2 lista: ¿Cuánto me conoces? y match de películas/comida (demo incluida: Alex juega y desliza solo).
+- Pendiente: Etapa 3 (recuerdos, push), 4 (ruleta de citas IA, Wrapped, APK).

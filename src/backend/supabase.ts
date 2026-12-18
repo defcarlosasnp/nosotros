@@ -105,6 +105,35 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
       fail(error);
     },
 
+    async listPlays(kind) {
+      const { data, error } = await sb.from('game_plays').select('user_id, round, body, created_at').eq('kind', kind).order('round', { ascending: false });
+      fail(error);
+      return data ?? [];
+    },
+    async gameRounds(kind) {
+      const { data, error } = await sb.rpc('game_rounds', { p_kind: kind });
+      fail(error);
+      return data ?? [];
+    },
+    async submitPlay(coupleId, kind, round, body) {
+      const { error } = await sb.from('game_plays').insert({ couple_id: coupleId, user_id: uid, kind, round, body });
+      if (error?.code === '23505') throw new Error('Ya jugaste esta ronda');
+      fail(error);
+    },
+    async listSwipes(deck) {
+      const { data, error } = await sb.from('swipes').select('user_id, tag, liked, created_at').eq('deck', deck);
+      fail(error);
+      return data ?? [];
+    },
+    async swipe(coupleId, deck, tag, liked) {
+      const { error } = await sb.from('swipes').insert({ couple_id: coupleId, user_id: uid, deck, tag, liked });
+      if (error?.code === '23505') return; // ya estaba deslizada
+      fail(error);
+    },
+    async resetSwipes(deck) {
+      fail((await sb.from('swipes').delete().eq('deck', deck).eq('user_id', uid ?? '')).error);
+    },
+
     subscribe(coupleId, onEvent) {
       const ch = sb.channel(`nosotros:${coupleId}`, { config: { broadcast: { self: false } } });
       ch.on('broadcast', { event: '*' }, (msg) => onEvent(msg.event, (msg.payload as { from?: string })?.from ?? '')).subscribe();

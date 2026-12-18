@@ -17,6 +17,8 @@ Web instalable (PWA) en español de Chile, con un **modo demo** que se prueba si
 - **Revelado simultáneo**: mientras no respondas, no puedes ver la respuesta de tu pareja (lo impone la base de datos, no solo la interfaz). Cuando responde el segundo, la respuesta aparece en vivo.
 - **Racha** de días seguidos respondiendo los dos, **días juntos** e **historial** con buscador.
 - **Vincularse con un enlace**: uno crea el espacio y le manda la invitación al otro por WhatsApp. El enlace sirve una sola vez.
+- **¿Cuánto me conoces?**: rondas de 5 preguntas de alternativas. Cada uno responde sobre sí y adivina al otro; los resultados se revelan cuando ambos juegan y se lleva el porcentaje de quién conoce más a quién.
+- **Match de películas y comida**: deslizan tarjetas por separado y solo ven lo que les gustó **a los dos**. Lo que te gusta solo a ti (o lo que rechazas) tu pareja nunca lo ve.
 - **Recuperación**: código de recuperación para un teléfono nuevo, o enlace de “conectar otro dispositivo”.
 
 ## Cómo protege la privacidad
@@ -27,6 +29,7 @@ Web instalable (PWA) en español de Chile, con un **modo demo** que se prueba si
 | La llave | Nunca va al servidor. Viaja dentro del enlace de invitación, en el fragmento `#…`, que el navegador no envía. |
 | Recuperación | El servidor guarda la llave cifrada con una clave derivada del código de recuperación (PBKDF2-SHA256, 310 000 iteraciones). Sin el código es ilegible. |
 | Invitación | El servidor guarda solo el hash SHA-256 del token y lo anula al usarse. Máximo dos personas por pareja. |
+| Match | Cada ítem se guarda como una etiqueta ciega (HMAC con una llave derivada por HKDF de la llave de la pareja): el servidor no sabe qué película es. Un "me gusta" de tu pareja solo se entrega si tú también le diste "me gusta". |
 | Revelado | Políticas RLS de Postgres: la respuesta de tu pareja solo se entrega si ya existe la tuya ese mismo día. Las respuestas no se editan ni se borran desde el cliente. |
 
 ## Stack
@@ -49,14 +52,14 @@ Sin variables de entorno solo funciona la demo.
 ## Conectar Supabase
 
 1. Crea un proyecto en [supabase.com](https://supabase.com).
-2. En **SQL Editor**, pega y ejecuta `supabase/migrations/001_nosotros.sql`.
+2. En **SQL Editor**, pega y ejecuta en orden los archivos de `supabase/migrations/` (`001_nosotros.sql`, `002_juegos.sql`).
 3. En **Authentication → URL Configuration**, pon la URL de la web como *Site URL*.
 4. Copia `.env.example` a `.env.local` (o `.env.production`) con la **Project URL** y la clave **publishable** (nunca la `secret`/`service_role`).
 
 ## Hoja de ruta
 
 - [x] **Etapa 1**: vincularse, pregunta del día cifrada con revelado en vivo, racha, historial, demo.
-- [ ] **Etapa 2**: “¿Cuánto me conoces?” y match de películas y comidas.
+- [x] **Etapa 2**: “¿Cuánto me conoces?” y match de películas y comida.
 - [ ] **Etapa 3**: recuerdos (línea de tiempo, cuenta regresiva, mapa) y notificaciones push.
 - [ ] **Etapa 4**: ruleta de citas con IA, “Wrapped” de la pareja y APK Android.
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildInviteLink, exportKey, generateCoupleKey, generateRecoveryCode, importKey, keyCheck,
-  normalizeCode, open, parseInvite, seal, sha256Hex, newInviteToken, unwrapWithCode, verifyKey, wrapWithCode,
+  normalizeCode, open, parseInvite, seal, sha256Hex, newInviteToken, unwrapWithCode, verifyKey, wrapWithCode, blindTag, tagKey,
 } from './crypto';
 
 describe('cifrado de pareja', () => {
@@ -63,5 +63,17 @@ describe('cifrado de pareja', () => {
 
   it('sha256 en hex', async () => {
     expect(await sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+  });
+});
+
+describe('etiquetas ciegas', () => {
+  it('misma llave → misma etiqueta; otra llave u otro texto → distinta', async () => {
+    const k = await generateCoupleKey();
+    const k2 = await importKey(await exportKey(k));
+    const t1 = await blindTag(await tagKey(k), 'peliculas:matrix');
+    expect(t1).toHaveLength(32);
+    expect(await blindTag(await tagKey(k2), 'peliculas:matrix')).toBe(t1);
+    expect(await blindTag(await tagKey(k), 'peliculas:shrek')).not.toBe(t1);
+    expect(await blindTag(await tagKey(await generateCoupleKey()), 'peliculas:matrix')).not.toBe(t1);
   });
 });

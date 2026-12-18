@@ -1,10 +1,7 @@
 // Prueba la migración real con PGlite (Postgres en WASM), simulando auth de Supabase.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PGlite } from '@electric-sql/pglite';
-
-const sql = readFileSync(fileURLToPath(new URL('./migrations/001_nosotros.sql', import.meta.url)), 'utf8');
+import type { PGlite } from '@electric-sql/pglite';
+import { testDb } from './testdb';
 
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
@@ -14,31 +11,12 @@ const P2 = '11111111-0000-4000-8000-000000000002';
 const TOKEN = 'token-secreto-de-prueba';
 
 let db: PGlite;
-
-async function as<T = Record<string, unknown>>(user: string | null, query: string, params: unknown[] = []) {
-  await db.exec(`reset role; select set_config('request.jwt.claim.sub', '${user ?? ''}', false); set role ${user ? 'authenticated' : 'anon'};`);
-  try {
-    return (await db.query<T>(query, params)).rows;
-  } finally {
-    await db.exec('reset role;');
-  }
-}
+let as: Awaited<ReturnType<typeof testDb>>['as'];
 const sealed = (s: string) => JSON.stringify({ iv: 'x', ct: s });
 const today = async () => (await db.query<{ d: string }>(`select current_date::text d`)).rows[0].d;
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(`
-    create role anon; create role authenticated;
-    create schema auth; create table auth.users (id uuid primary key);
-    create function auth.uid() returns uuid language sql stable as
-      $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-    grant usage on schema auth, public to anon, authenticated;
-    grant execute on function auth.uid() to anon, authenticated;
-    insert into auth.users values ('${A}'), ('${B}'), ('${C}');
-  `);
-  await db.exec(sql);
-  await db.exec(sql); // idempotente
+  ({ db, as } = await testDb([A, B, C], ['001_nosotros.sql']));
 });
 
 describe('pareja', () => {

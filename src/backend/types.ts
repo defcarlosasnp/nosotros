@@ -29,6 +29,27 @@ export interface AnswerRow {
   created_at: string;
 }
 
+export type GameKind = 'conoces';
+export type DeckKind = 'peliculas' | 'comida';
+
+export interface PlayRow {
+  user_id: string;
+  round: number;
+  body: Sealed;
+  created_at: string;
+}
+export interface RoundRow {
+  round: number;
+  mine: boolean;
+  partner: boolean;
+}
+export interface SwipeRow {
+  user_id: string;
+  tag: string;
+  liked: boolean;
+  created_at: string;
+}
+
 export interface Membership {
   couple: CoupleRow;
   members: MemberRow[];
@@ -66,6 +87,16 @@ export interface Backend {
   partnerAnswered(day: string): Promise<boolean>;
   bothAnsweredDays(): Promise<string[]>;
   submitAnswer(coupleId: string, day: string, questionId: string, body: Sealed): Promise<void>;
+
+  /** Juegos por rondas: jugadas visibles (las mías + las de mi pareja en rondas que jugué). */
+  listPlays(kind: GameKind): Promise<PlayRow[]>;
+  gameRounds(kind: GameKind): Promise<RoundRow[]>;
+  submitPlay(coupleId: string, kind: GameKind, round: number, body: Sealed): Promise<void>;
+
+  /** Match: mis deslizadas + los "me gusta" de mi pareja que coinciden con los míos. */
+  listSwipes(deck: DeckKind): Promise<SwipeRow[]>;
+  swipe(coupleId: string, deck: DeckKind, tag: string, liked: boolean): Promise<void>;
+  resetSwipes(deck: DeckKind): Promise<void>;
 
   /** Avisos en vivo entre los dos (p. ej. "ya respondí"). */
   subscribe(coupleId: string, onEvent: (event: string, from: string) => void): Unsubscribe;

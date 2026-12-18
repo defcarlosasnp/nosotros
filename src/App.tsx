@@ -12,6 +12,9 @@ import Locked from '@/pages/Locked';
 import Today from '@/pages/Today';
 import History from '@/pages/History';
 import Settings from '@/pages/Settings';
+import Games from '@/pages/Games';
+import Quiz from '@/pages/Quiz';
+import Match from '@/pages/Match';
 
 /** Captura enlaces de invitación (#/unirse/…) y de dispositivo (#/llave/…). */
 function Incoming() {
@@ -52,6 +55,9 @@ function Router() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Today />} />
+        <Route path="juegos" element={<Games />} />
+        <Route path="juegos/conoces" element={<Quiz />} />
+        <Route path="juegos/match/:deck" element={<Match />} />
         <Route path="historial" element={<History />} />
         <Route path="ajustes" element={<Settings />} />
       </Route>

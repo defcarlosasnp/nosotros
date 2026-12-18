@@ -138,3 +138,25 @@ export async function verifyKey(key: CryptoKey, coupleId: string, check: Sealed)
     return false;
   }
 }
+
+// ── Etiquetas ciegas (para el match) ──
+/**
+ * Llave HMAC derivada de la llave de la pareja (HKDF), separada de la de cifrado.
+ * Ambos teléfonos obtienen la misma etiqueta para un ítem; el servidor no puede calcularla.
+ */
+export async function tagKey(coupleKey: CryptoKey): Promise<CryptoKey> {
+  const raw = await subtle().exportKey('raw', coupleKey);
+  const base = await subtle().importKey('raw', raw, 'HKDF', false, ['deriveKey']);
+  return subtle().deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: te.encode('nosotros:etiquetas') },
+    base,
+    { name: 'HMAC', hash: 'SHA-256', length: 256 },
+    false,
+    ['sign'],
+  );
+}
+
+export async function blindTag(key: CryptoKey, text: string): Promise<string> {
+  const sig = new Uint8Array(await subtle().sign('HMAC', key, te.encode(text)));
+  return b64uEncode(sig.slice(0, 24)); // 192 bits, 32 caracteres
+}

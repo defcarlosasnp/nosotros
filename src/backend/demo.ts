@@ -1,10 +1,12 @@
 // Modo demo: todo vive en este navegador y "Alex" (la pareja simulada) responde solo.
 // Sirve para mostrar la app en el portafolio sin crear cuenta. Usa el mismo cifrado que la real.
-import { exportKey, generateCoupleKey, generateRecoveryCode, importKey, keyCheck, seal, wrapWithCode } from '@/lib/crypto';
+import { blindTag, exportKey, generateCoupleKey, generateRecoveryCode, importKey, keyCheck, open, seal, tagKey, wrapWithCode } from '@/lib/crypto';
+import { DECKS, tagText } from '@/lib/decks';
+import { roundQuestions, type QuizPlay } from '@/lib/quiz';
 import { ctx } from '@/lib/contexts';
 import { addDaysLocal, localDay } from '@/lib/dates';
 import { dailyQuestion, type Category } from '@/lib/questions';
-import type { AnswerRow, Backend, CoupleRow, MemberRow, User } from './types';
+import type { AnswerRow, Backend, CoupleRow, DeckKind, GameKind, MemberRow, PlayRow, User } from './types';
 
 const KEY = 'nosotros-demo';
 export const DEMO_USER: User = { id: 'demo-tu', email: 'demo@nosotros.app' };
@@ -14,6 +16,8 @@ interface DemoState {
   couple: CoupleRow;
   members: MemberRow[];
   answers: AnswerRow[];
+  plays?: (PlayRow & { kind: GameKind })[];
+  swipes?: { user_id: string; deck: DeckKind; tag: string; liked: boolean; created_at: string }[];
   rawKey: string;
   code: string;
 }
@@ -75,6 +79,33 @@ async function partnerAnswer(s: DemoState, day: string): Promise<AnswerRow> {
   return { user_id: PARTNER, day, question_id: q.id, body: await seal(key, { text }, ctx.answer(s.couple.id, day, PARTNER)), created_at: new Date().toISOString() };
 }
 
+/** Número pseudoaleatorio estable a partir de un texto. */
+const roll = (seed: string) => [...seed].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 1000 / 1000;
+
+/** Alex juega una ronda: conoce bastante bien a su pareja (acierta ~60%). */
+async function partnerPlay(s: DemoState, round: number, mine?: QuizPlay): Promise<PlayRow & { kind: GameKind }> {
+  const key = await importKey(s.rawKey);
+  const qs = roundQuestions(s.couple.id, round);
+  const play: QuizPlay = {
+    ids: qs.map((q) => q.id),
+    self: qs.map((q) => Math.floor(roll(`${q.id}:alex`) * 4)),
+    guess: qs.map((q, i) => (mine && roll(`${q.id}:${round}:g`) < 0.6 ? mine.self[i] : Math.floor(roll(`${q.id}:${round}:x`) * 4))),
+  };
+  return { kind: 'conoces', user_id: PARTNER, round, body: await seal(key, play, ctx.play(s.couple.id, 'conoces', round, PARTNER)), created_at: new Date().toISOString() };
+}
+
+/** A Alex le gusta más o menos la mitad de cada mazo. */
+async function ensurePartnerSwipes(s: DemoState) {
+  if (s.swipes) return;
+  const tk = await tagKey(await importKey(s.rawKey));
+  s.swipes = [];
+  for (const deck of Object.values(DECKS)) {
+    for (const item of deck.items) {
+      s.swipes.push({ user_id: PARTNER, deck: deck.id, tag: await blindTag(tk, tagText(deck.id, item.id)), liked: roll(`${item.id}:alex-gusta`) < 0.55, created_at: '' });
+    }
+  }
+}
+
 /** Crea la pareja de demostración con dos semanas de historia. Devuelve la llave y el código. */
 export async function seedDemo(): Promise<{ rawKey: string; code: string; coupleId: string }> {
   const key = await generateCoupleKey();
@@ -104,6 +135,14 @@ export async function seedDemo(): Promise<{ rawKey: string; code: string; couple
     s.answers.push({ user_id: DEMO_USER.id, day, question_id: q.id, body: await seal(key, { text: pick(MY_ANSWERS, day + 'x') }, ctx.answer(id, day, DEMO_USER.id)), created_at: day });
     s.answers.push(await partnerAnswer(s, day));
   }
+  // una ronda de "¿Cuánto me conoces?" ya jugada
+  const qs1 = roundQuestions(id, 1);
+  const mine1: QuizPlay = { ids: qs1.map((q) => q.id), self: qs1.map((q) => Math.floor(roll(q.id + 'yo') * 4)), guess: qs1.map((q) => Math.floor(roll(q.id + 'yo-g') * 4)) };
+  s.plays = [
+    { kind: 'conoces', user_id: DEMO_USER.id, round: 1, body: await seal(key, mine1, ctx.play(id, 'conoces', 1, DEMO_USER.id)), created_at: addDaysLocal(today, -5) },
+    await partnerPlay(s, 1, mine1),
+  ];
+  await ensurePartnerSwipes(s);
   save(s);
   return { rawKey, code, coupleId: id };
 }
@@ -186,6 +225,62 @@ export function demoBackend(): Backend {
         }, 3500);
       }
     },
+    async listPlays(kind) {
+      const s = state();
+      const plays = (s.plays ?? []).filter((p) => p.kind === kind);
+      const mine = new Set(plays.filter((p) => p.user_id === DEMO_USER.id).map((p) => p.round));
+      return plays.filter((p) => p.user_id === DEMO_USER.id || mine.has(p.round)).sort((a, b) => b.round - a.round);
+    },
+    async gameRounds(kind) {
+      const map = new Map<number, { round: number; mine: boolean; partner: boolean }>();
+      for (const p of (state().plays ?? []).filter((x) => x.kind === kind)) {
+        const r = map.get(p.round) ?? { round: p.round, mine: false, partner: false };
+        if (p.user_id === DEMO_USER.id) r.mine = true;
+        else r.partner = true;
+        map.set(p.round, r);
+      }
+      return [...map.values()].sort((a, b) => a.round - b.round);
+    },
+    async submitPlay(_id, kind, round, body) {
+      const s = state();
+      s.plays ??= [];
+      if (s.plays.some((p) => p.kind === kind && p.round === round && p.user_id === DEMO_USER.id)) throw new Error('Ya jugaste esta ronda');
+      s.plays.push({ kind, user_id: DEMO_USER.id, round, body, created_at: new Date().toISOString() });
+      save(s);
+      setTimeout(async () => {
+        const cur = load();
+        if (!cur || (cur.plays ?? []).some((p) => p.kind === kind && p.round === round && p.user_id === PARTNER)) return;
+        const key = await importKey(cur.rawKey);
+        const mine = await open<QuizPlay>(key, body, ctx.play(cur.couple.id, kind, round, DEMO_USER.id)).catch(() => undefined);
+        (cur.plays ??= []).push(await partnerPlay(cur, round, mine));
+        save(cur);
+        listeners.forEach((cb) => cb('jugo', PARTNER));
+      }, 3500);
+    },
+    async listSwipes(deck) {
+      const s = state();
+      if (!s.swipes) {
+        await ensurePartnerSwipes(s);
+        save(s);
+      }
+      const all = (s.swipes ?? []).filter((x) => x.deck === deck);
+      const myLikes = new Set(all.filter((x) => x.user_id === DEMO_USER.id && x.liked).map((x) => x.tag));
+      return all.filter((x) => x.user_id === DEMO_USER.id || (x.liked && myLikes.has(x.tag)));
+    },
+    async swipe(_id, deck, tag, liked) {
+      const s = state();
+      await ensurePartnerSwipes(s);
+      if (!s.swipes!.some((x) => x.user_id === DEMO_USER.id && x.deck === deck && x.tag === tag)) {
+        s.swipes!.push({ user_id: DEMO_USER.id, deck, tag, liked, created_at: new Date().toISOString() });
+      }
+      save(s);
+    },
+    async resetSwipes(deck) {
+      const s = state();
+      s.swipes = (s.swipes ?? []).filter((x) => !(x.user_id === DEMO_USER.id && x.deck === deck));
+      save(s);
+    },
+
     subscribe(_id, onEvent) {
       listeners.add(onEvent);
       return () => listeners.delete(onEvent);
