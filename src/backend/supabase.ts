@@ -1,6 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Backend, CoupleRow, Membership, User } from './types';
 
+/** Slug de la Edge Function de push (el panel de Supabase a veces asigna uno propio). */
+const PUSH_FN = import.meta.env.VITE_PUSH_FUNCTION || 'push';
+
 const toUser = (u: { id: string; email?: string } | null | undefined): User | null => (u ? { id: u.id, email: u.email ?? '' } : null);
 
 function fail(error: { message: string } | null) {
@@ -163,7 +166,7 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
 
     pushAvailable: true,
     async pushPublicKey() {
-      const { data, error } = await sb.functions.invoke('push', { body: { tipo: 'llave' } });
+      const { data, error } = await sb.functions.invoke(PUSH_FN, { body: { tipo: 'llave' } });
       if (error || !data?.llave) throw new Error('El servidor de notificaciones no está instalado todavía');
       return data.llave as string;
     },
@@ -178,7 +181,7 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
       await sb.from('push_subscriptions').delete().eq('endpoint', endpoint);
     },
     async pushTest() {
-      const { data, error } = await sb.functions.invoke('push', { body: { tipo: 'prueba' } });
+      const { data, error } = await sb.functions.invoke(PUSH_FN, { body: { tipo: 'prueba' } });
       if (error) throw new Error('No se pudo enviar la prueba');
       return (data?.enviadas as number) ?? 0;
     },
@@ -198,7 +201,7 @@ export function supabaseBackend(url: string, anonKey: string): Backend {
       // además, notificación push al teléfono de la pareja (si la tiene activada)
       const push = event.startsWith('match') ? 'match' : event;
       if (['respondio', 'jugo', 'match', 'recuerdo', 'recordatorio'].includes(push)) {
-        void sb.functions.invoke('push', { body: { tipo: 'evento', evento: push } }).catch(() => {});
+        void sb.functions.invoke(PUSH_FN, { body: { tipo: 'evento', evento: push } }).catch(() => {});
       }
     },
   };
